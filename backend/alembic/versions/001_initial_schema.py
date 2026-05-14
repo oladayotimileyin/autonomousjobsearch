@@ -298,6 +298,12 @@ def upgrade() -> None:
     op.create_table(
         "leads",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
+        sa.Column(
+            "user_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("users.id"),
+            nullable=False,
+        ),
         sa.Column("name", sa.String(255), nullable=False),
         sa.Column("email", sa.String(255), nullable=True),
         sa.Column("title", sa.String(255), nullable=True),
@@ -503,6 +509,7 @@ def upgrade() -> None:
     op.create_index("ix_jobs_source", "jobs", ["source"])
     op.create_index("ix_leads_email", "leads", ["email"])
     op.create_index("ix_leads_company", "leads", ["company"])
+    op.create_index("ix_leads_user_id", "leads", ["user_id"])
     op.create_index("ix_campaigns_status", "campaigns", ["status"])
 
 

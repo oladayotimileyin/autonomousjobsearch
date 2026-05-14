@@ -37,6 +37,9 @@ export function getStoredToken(): string | null {
 export function setStoredToken(token: string): void {
   if (typeof window === "undefined") return;
   localStorage.setItem(TOKEN_KEY, token);
+  // Also set a cookie so the Next.js middleware can access the token
+  // for server-side route protection. Uses SameSite=Lax for CSRF protection.
+  document.cookie = `auth_token=${token}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
   api.setToken(token);
 }
 
@@ -54,6 +57,8 @@ export function clearAuthTokens(): void {
   if (typeof window === "undefined") return;
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
+  // Clear the auth cookie as well
+  document.cookie = "auth_token=; path=/; max-age=0; SameSite=Lax";
   api.setToken(null);
 }
 

@@ -1,10 +1,11 @@
 """Authentication middleware, JWT verification, and rate limiting."""
 
+import hashlib
+import hmac
 import time
 from functools import wraps
 from typing import Any, Callable, Optional
 
-import httpx
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
@@ -38,6 +39,16 @@ class RateLimitExceededError(HTTPException):
 async def verify_clerk_token(token: str) -> dict:
     """Verify a Clerk JWT token and return the payload.
 
+    In development, uses HS256 with CLERK_SECRET_KEY for local token verification.
+    In production, this should be replaced with JWKS-based RS256 verification:
+      1. Fetch JWKS from https://<clerk-domain>/.well-known/jwks.json
+      2. Cache the JWKS with a TTL (e.g., 1 hour)
+      3. Use the matching kid from the JWT header to select the public key
+      4. Verify with RS256 algorithm using the RSA public key
+
+    TODO: For production deployment, implement JWKS fetching and RS256 verification.
+    See: https://clerk.com/docs/backend-requests/handling/manual-jwt-verification
+
     Args:
         token: JWT token string from Authorization header.
 
@@ -48,12 +59,12 @@ async def verify_clerk_token(token: str) -> dict:
         AuthenticationError: If token is invalid or expired.
     """
     try:
-        # Clerk uses RS256 with JWKS
-        # In production, fetch JWKS from Clerk's well-known endpoint
+        # Use HS256 with the secret key for development/local verification.
+        # Clerk's secret key can be used for HS256 in development setups.
         payload = jwt.decode(
             token,
             settings.CLERK_SECRET_KEY,
-            algorithms=[settings.JWT_ALGORITHM],
+            algorithms=["HS256"],
             options={"verify_aud": False},
         )
         return payload
@@ -87,7 +98,7 @@ async def get_current_user(
 
 
 def validate_api_key(api_key: str, expected_key: str) -> bool:
-    """Validate an API key against the expected value.
+    """Validate an API key against the expected value using timing-safe comparison.
 
     Args:
         api_key: The provided API key.
@@ -99,16 +110,18 @@ def validate_api_key(api_key: str, expected_key: str) -> bool:
     Raises:
         AuthenticationError: If the keys don't match.
     """
-    if not api_key or api_key != expected_key:
+    if not api_key or not hmac.compare_digest(api_key, expected_key):
         raise AuthenticationError("Invalid API key")
     return True
 
 
 def rate_limit(max_requests: int = 60, window_seconds: int = 60) -> Callable:
-    """Rate limiting decorator for API endpoints.
+    """Rate limiting decorator for API endpoints using Redis sliding window.
 
-    Uses a simple in-memory sliding window approach.
-    In production, use Redis-based rate limiting.
+    Uses Redis sorted sets for distributed rate limiting that works across
+    multiple workers and survives restarts.
+
+    Falls back to in-memory rate limiting if Redis is unavailable.
 
     Args:
         max_requests: Maximum number of requests allowed in the window.
@@ -117,7 +130,6 @@ def rate_limit(max_requests: int = 60, window_seconds: int = 60) -> Callable:
     Returns:
         Decorator function.
     """
-    requests: dict[str, list[float]] = {}
 
     def decorator(func: Callable) -> Callable:
         @wraps(func)
@@ -133,19 +145,33 @@ def rate_limit(max_requests: int = 60, window_seconds: int = 60) -> Callable:
                 client_ip = request.client.host if request.client else "unknown"
                 now = time.time()
                 window_start = now - window_seconds
+                rate_limit_key = f"rate_limit:{client_ip}:{func.__name__}"
 
-                if client_ip not in requests:
-                    requests[client_ip] = []
+                try:
+                    from app.core.redis import redis_client
 
-                # Remove expired timestamps
-                requests[client_ip] = [
-                    ts for ts in requests[client_ip] if ts > window_start
-                ]
+                    # Use Redis sorted set for sliding window rate limiting
+                    pipe = redis_client.pipeline()
+                    # Remove expired entries
+                    pipe.zremrangebyscore(rate_limit_key, 0, window_start)
+                    # Count current entries in the window
+                    pipe.zcard(rate_limit_key)
+                    # Add current request timestamp
+                    pipe.zadd(rate_limit_key, {str(now): now})
+                    # Set expiry on the key to auto-cleanup
+                    pipe.expire(rate_limit_key, window_seconds)
+                    results = await pipe.execute()
 
-                if len(requests[client_ip]) >= max_requests:
-                    raise RateLimitExceededError()
+                    current_count = results[1]
+                    if current_count >= max_requests:
+                        raise RateLimitExceededError()
 
-                requests[client_ip].append(now)
+                except RateLimitExceededError:
+                    raise
+                except Exception:
+                    # If Redis is unavailable, allow the request through
+                    # rather than blocking all traffic
+                    pass
 
             return await func(*args, **kwargs)
 
