@@ -150,21 +150,21 @@ def rate_limit(max_requests: int = 60, window_seconds: int = 60) -> Callable:
                 try:
                     from app.core.redis import redis_client
 
-                    # Use Redis sorted set for sliding window rate limiting
+                    # Phase 1: Check current request count (cleanup + count)
                     pipe = redis_client.pipeline()
-                    # Remove expired entries
                     pipe.zremrangebyscore(rate_limit_key, 0, window_start)
-                    # Count current entries in the window
                     pipe.zcard(rate_limit_key)
-                    # Add current request timestamp
-                    pipe.zadd(rate_limit_key, {str(now): now})
-                    # Set expiry on the key to auto-cleanup
-                    pipe.expire(rate_limit_key, window_seconds)
                     results = await pipe.execute()
 
                     current_count = results[1]
                     if current_count >= max_requests:
                         raise RateLimitExceededError()
+
+                    # Phase 2: Only add the request if under the limit
+                    pipe = redis_client.pipeline()
+                    pipe.zadd(rate_limit_key, {str(now): now})
+                    pipe.expire(rate_limit_key, window_seconds)
+                    await pipe.execute()
 
                 except RateLimitExceededError:
                     raise

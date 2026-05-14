@@ -86,6 +86,32 @@ async def search_jobs(
     return jobs
 
 
+@router.get("/recommendations", response_model=List[JobResponse])
+async def get_recommendations(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> list:
+    """Get AI-powered job recommendations.
+
+    Args:
+        current_user: Current authenticated user.
+        db: Database session.
+
+    Returns:
+        List of recommended jobs.
+    """
+    # Fetch recent active jobs as candidates
+    stmt = (
+        select(Job)
+        .where(Job.is_active == True)
+        .order_by(Job.created_at.desc())
+        .limit(50)
+    )
+    result = await db.execute(stmt)
+    jobs = result.scalars().all()
+    return jobs
+
+
 @router.get("/{job_id}", response_model=JobResponse)
 async def get_job(
     job_id: UUID,
@@ -172,32 +198,6 @@ async def match_jobs(
     except Exception as e:
         logger.error(f"Job matching failed: {e}")
         return []
-
-
-@router.get("/recommendations", response_model=List[JobResponse])
-async def get_recommendations(
-    current_user: dict = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> list:
-    """Get AI-powered job recommendations.
-
-    Args:
-        current_user: Current authenticated user.
-        db: Database session.
-
-    Returns:
-        List of recommended jobs.
-    """
-    # Fetch recent active jobs as candidates
-    stmt = (
-        select(Job)
-        .where(Job.is_active == True)
-        .order_by(Job.created_at.desc())
-        .limit(50)
-    )
-    result = await db.execute(stmt)
-    jobs = result.scalars().all()
-    return jobs
 
 
 @router.post("/{job_id}/save")

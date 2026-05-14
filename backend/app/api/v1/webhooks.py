@@ -103,6 +103,7 @@ async def clerk_webhook(request: Request) -> dict:
     """Handle Clerk authentication webhooks.
 
     Verifies the Svix webhook signature before processing the event.
+    Fails closed: rejects all requests if the webhook secret is not configured.
 
     Args:
         request: Incoming webhook request.
@@ -111,24 +112,30 @@ async def clerk_webhook(request: Request) -> dict:
         Acknowledgment.
 
     Raises:
-        HTTPException: If signature verification fails.
+        HTTPException: If signature verification fails or secret is not configured.
     """
     body = await request.body()
 
-    # Verify webhook signature if secret is configured
-    if settings.CLERK_WEBHOOK_SECRET:
-        headers = {
-            "svix-id": request.headers.get("svix-id"),
-            "svix-timestamp": request.headers.get("svix-timestamp"),
-            "svix-signature": request.headers.get("svix-signature"),
-        }
+    # Fail closed: reject webhooks when signing secret is not configured
+    if not settings.CLERK_WEBHOOK_SECRET:
+        logger.error("Clerk webhook secret not configured")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Webhook secret not configured",
+        )
 
-        if not _verify_svix_signature(body, headers, settings.CLERK_WEBHOOK_SECRET):
-            logger.warning("Clerk webhook signature verification failed")
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid webhook signature",
-            )
+    headers = {
+        "svix-id": request.headers.get("svix-id"),
+        "svix-timestamp": request.headers.get("svix-timestamp"),
+        "svix-signature": request.headers.get("svix-signature"),
+    }
+
+    if not _verify_svix_signature(body, headers, settings.CLERK_WEBHOOK_SECRET):
+        logger.warning("Clerk webhook signature verification failed")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid webhook signature",
+        )
 
     try:
         import json
@@ -151,6 +158,7 @@ async def email_events_webhook(request: Request) -> dict:
     """Handle email service event webhooks (opens, clicks, bounces).
 
     Verifies the HMAC signature from the email provider before processing.
+    Fails closed: rejects all requests if the email webhook secret is not configured.
 
     Args:
         request: Incoming webhook request.
@@ -159,30 +167,37 @@ async def email_events_webhook(request: Request) -> dict:
         Acknowledgment.
 
     Raises:
-        HTTPException: If signature verification fails.
+        HTTPException: If signature verification fails or secret is not configured.
     """
     body = await request.body()
 
+    # Fail closed: reject webhooks when signing secret is not configured
+    if not settings.EMAIL_WEBHOOK_SECRET:
+        logger.error("Email webhook secret not configured")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Webhook secret not configured",
+        )
+
     # Verify signature using the email provider's signing mechanism
     # Resend and SendGrid both support HMAC-based webhook verification
-    webhook_secret = settings.CLERK_WEBHOOK_SECRET  # Reuse or add a dedicated email webhook secret
     signature = request.headers.get("x-webhook-signature") or request.headers.get(
         "x-sendgrid-signature"
     )
 
-    if webhook_secret and signature:
-        if not _verify_hmac_signature(body, signature, webhook_secret):
-            logger.warning("Email webhook signature verification failed")
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid webhook signature",
-            )
-    elif webhook_secret and not signature:
+    if not signature:
         # Secret is configured but no signature provided - reject
         logger.warning("Email webhook received without signature header")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing webhook signature",
+        )
+
+    if not _verify_hmac_signature(body, signature, settings.EMAIL_WEBHOOK_SECRET):
+        logger.warning("Email webhook signature verification failed")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid webhook signature",
         )
 
     try:

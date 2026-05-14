@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     CLERK_SECRET_KEY: str = ""
     CLERK_PUBLISHABLE_KEY: str = ""
     CLERK_WEBHOOK_SECRET: str = ""
+    EMAIL_WEBHOOK_SECRET: str = ""
     JWT_ALGORITHM: str = "RS256"
 
     # AI Providers

@@ -30,7 +30,7 @@ async def list_leads(
     query: str = Query(None, description="Search query"),
     company: str = Query(None, description="Company filter"),
     status_filter: str = Query(None, alias="status", description="Status filter"),
-    min_score: int = Query(None, description="Minimum score filter"),
+    # TODO: Re-add min_score filter when a proper scoring subquery on lead_scores is implemented.
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     current_user: dict = Depends(get_current_user),
@@ -42,7 +42,6 @@ async def list_leads(
         query: Search query.
         company: Company filter.
         status_filter: Status filter.
-        min_score: Minimum score filter.
         page: Page number.
         page_size: Results per page.
         current_user: Current authenticated user.

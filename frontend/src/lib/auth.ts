@@ -39,7 +39,9 @@ export function setStoredToken(token: string): void {
   localStorage.setItem(TOKEN_KEY, token);
   // Also set a cookie so the Next.js middleware can access the token
   // for server-side route protection. Uses SameSite=Lax for CSRF protection.
-  document.cookie = `auth_token=${token}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
+  // Add Secure flag when served over HTTPS to prevent token leakage on non-TLS connections.
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `auth_token=${token}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax${secure}`;
   api.setToken(token);
 }
 
