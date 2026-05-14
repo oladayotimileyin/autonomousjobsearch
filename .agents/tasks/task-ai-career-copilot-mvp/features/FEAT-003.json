@@ -1,0 +1,47 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "Create the complete Next.js frontend application with all pages, components, API integration layer, authentication, and UI for both job search and lead generation systems. Uses App Router, TailwindCSS, and ShadCN UI component patterns.",
+  "status": "in_progress",
+  "steps": [
+    "Create frontend/src/app/layout.tsx (root layout with providers, nav, theme), frontend/src/app/page.tsx (landing page with hero, features, pricing, CTA sections), frontend/src/app/globals.css (Tailwind directives + custom styles)",
+    "Create frontend/src/app/(auth)/ pages: login/page.tsx, signup/page.tsx, forgot-password/page.tsx - with Clerk/Auth0 integration patterns",
+    "Create frontend/src/app/(dashboard)/layout.tsx (authenticated layout with sidebar navigation), frontend/src/app/(dashboard)/dashboard/page.tsx (main dashboard with stats, recent activity, quick actions)",
+    "Create frontend/src/app/(dashboard)/jobs/ pages: page.tsx (job search/listing), [id]/page.tsx (job detail), saved/page.tsx (saved jobs), applications/page.tsx (application tracker)",
+    "Create frontend/src/app/(dashboard)/resumes/ pages: page.tsx (resume list), new/page.tsx (resume builder), [id]/page.tsx (resume editor with live preview), templates/page.tsx",
+    "Create frontend/src/app/(dashboard)/cover-letters/ pages: page.tsx (cover letter list), new/page.tsx (cover letter generator), [id]/page.tsx (editor)",
+    "Create frontend/src/app/(dashboard)/interviews/ pages: page.tsx (interview prep hub), [id]/page.tsx (specific prep session), mock/page.tsx (mock interview)",
+    "Create frontend/src/app/(dashboard)/leads/ pages: page.tsx (lead database/search), [id]/page.tsx (lead detail), import/page.tsx (bulk import)",
+    "Create frontend/src/app/(dashboard)/campaigns/ pages: page.tsx (campaign list), new/page.tsx (campaign builder), [id]/page.tsx (campaign detail with analytics)",
+    "Create frontend/src/app/(dashboard)/outreach/ pages: page.tsx (outreach inbox), compose/page.tsx (email composer), templates/page.tsx (email templates)",
+    "Create frontend/src/app/(dashboard)/settings/ pages: page.tsx (general settings), profile/page.tsx, integrations/page.tsx, billing/page.tsx",
+    "Create frontend/src/components/ui/ (ShadCN-style components): button.tsx, card.tsx, input.tsx, dialog.tsx, dropdown-menu.tsx, badge.tsx, table.tsx, tabs.tsx, toast.tsx, avatar.tsx, progress.tsx, select.tsx, textarea.tsx, separator.tsx, skeleton.tsx, sheet.tsx, command.tsx",
+    "Create frontend/src/components/layout/: sidebar.tsx, header.tsx, footer.tsx, nav-links.tsx, mobile-nav.tsx, breadcrumbs.tsx",
+    "Create frontend/src/components/jobs/: job-card.tsx, job-list.tsx, job-filters.tsx, job-detail.tsx, application-form.tsx, job-match-score.tsx",
+    "Create frontend/src/components/resumes/: resume-builder.tsx, resume-preview.tsx, template-selector.tsx, section-editor.tsx, ai-suggestions.tsx",
+    "Create frontend/src/components/leads/: lead-card.tsx, lead-table.tsx, lead-filters.tsx, lead-detail.tsx, lead-score-badge.tsx, enrichment-panel.tsx",
+    "Create frontend/src/components/campaigns/: campaign-builder.tsx, sequence-editor.tsx, email-preview.tsx, campaign-stats.tsx, campaign-timeline.tsx",
+    "Create frontend/src/components/dashboard/: stats-cards.tsx, activity-feed.tsx, quick-actions.tsx, charts.tsx",
+    "Create frontend/src/lib/: api.ts (API client with auth headers, error handling, retry), auth.ts (Clerk/Auth0 helpers), utils.ts (cn helper, formatters), constants.ts, types.ts (shared TypeScript types)",
+    "Create frontend/src/hooks/: use-api.ts (data fetching hook), use-auth.ts, use-toast.ts, use-debounce.ts, use-local-storage.ts",
+    "Create frontend/src/lib/cn.ts utility and frontend/src/components/providers.tsx (theme, auth, query providers)"
+  ],
+  "acceptance_criteria": [
+    "All TypeScript/TSX files have valid syntax structure",
+    "App Router pages follow Next.js 14 conventions (page.tsx, layout.tsx, loading.tsx patterns)",
+    "All components use TailwindCSS for styling",
+    "ShadCN UI components follow the standard pattern (cva variants, forwardRef)",
+    "API client handles authentication tokens and error responses",
+    "Dashboard has functional navigation between all sections",
+    "All forms have proper validation patterns",
+    "Responsive design with mobile navigation"
+  ],
+  "verification": [
+    "Verify all page.tsx files exist in correct directory structure",
+    "Check that all component imports are consistent across files",
+    "Validate TypeScript/TSX syntax patterns are correct",
+    "Verify layout hierarchy is properly nested"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}
