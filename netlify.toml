@@ -1,0 +1,18 @@
+# The deployable web app is the Next.js frontend in /frontend.
+# (The Python/FastAPI backend in /backend is not built or deployed by Netlify.)
+[build]
+  base = "frontend"
+  # Install dependencies explicitly so the build also works where no automatic
+  # install step runs first. --legacy-peer-deps: see NPM_FLAGS below.
+  # --no-package-lock: the repo has no lockfile; don't generate one during builds.
+  command = "npm install --legacy-peer-deps --no-package-lock --no-audit --no-fund && npm run build"
+  publish = ".next"
+
+[build.environment]
+  # Next.js 14 requires Node >= 18.17; pin an LTS version for reproducible builds.
+  NODE_VERSION = "22"
+  # @clerk/nextjs (declared but unused in the source) declares a peer dependency on
+  # next >= 14.2.25, which conflicts with the pinned next@14.1.0 and makes
+  # `npm install` fail. Accept the peer mismatch so dependencies install.
+  NPM_FLAGS = "--legacy-peer-deps"
+  NEXT_TELEMETRY_DISABLED = "1"
